@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>新青年-深夜书房</title>
+    <style>
+        /* ==========================================================================
+           1. 舞台布景：动态环境光晕与光影基底
+           ========================================================================== */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #050403;
+            font-family: "Noto Serif SC", "SimSun", serif;
+            user-select: none;
+        }
+
+        #post-wildfire {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            /* 💡 环境基底：通过 JS 动态计算注入 --env-bg 渐变色 */
+            background: var(--env-bg, linear-gradient(135deg, #1f140e 0%, #110b07 100%));
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transition: background 1.5s cubic-bezier(0.25, 1, 0.5, 1);
+        }
+
+        /* 💡 核心：全息全天候环境光掩膜 */
+        #post-wildfire::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            /* 💡 通过 JS 实时演算并更新变量 --dynamic-halo，实现阳光推移与挑灯效果 */
+            background: var(--dynamic-halo, radial-gradient(circle at 25% 25%, rgba(255, 235, 190, 0.25) 0%, rgba(5, 3, 2, 0.94) 65%));
+            pointer-events: none;
+            z-index: 10;
+            transition: opacity 1.5s ease;
+        }
+
+        /* ==========================================================================
+           2. 左侧复合交互道具：时间茶水沙漏 & 盖碗状态机
+           ========================================================================== */
+        .interactive-prop {
+            position: absolute;
+            z-index: 15;
+            cursor: pointer;
+            transition: all 0.4s cubic-bezier(0.25, 1, 0.5, 1);
+        }
+
+        .cup-container {
+            left: 8%;
+            top: 35%;
+            width: 120px;
+            height: 120px;
+        }
+
+        .cup-body {
+            position: absolute;
+            width: 70px;
+            height: 70px;
+            border-radius: 50%;
+            border: 4px solid #3a2a20;
+            background: #231811;
+            box-shadow: 5px 10px 20px rgba(0,0,0,0.6), inset 2px 2px 10px rgba(0,0,0,0.8);
+            top: 25px; left: 25px;
+        }
+
+        .cup-tea-liquid {
+            position: absolute;
+            top: 5px; left: 5px;
+            width: 52px;
+            height: 52px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 30% 30%, #8c4312, #401903);
+            opacity: 0.85;
+            box-shadow: 0 0 5px rgba(140,67,18,0.5);
+            transform: scale(1);
+            transition: transform 1s ease, opacity 1s ease;
+        }
+
+        .cup-lid {
+            position: absolute;
+            width: 66px;
+            height: 66px;
+            border-radius: 50%;
+            border: 3px solid #4a3629;
+            background: radial-gradient(circle at 35% 35%, #5c4433, #1e130b);
+            box-shadow: 8px 12px 15px rgba(0,0,0,0.7);
+            z-index: 16;
+            top: 5px; left: 75px;
+            transition: top 0.4s ease, left 0.4s ease, box-shadow 0.4s ease;
+        }
+
+        .cap-tip {
+            position: relative;
+            width: 15px;
+            height: 15px;
+            border-radius: 50%;
+            border: 3px solid #4a3629;
+            background: radial-gradient(circle at 35% 35%, #5c4433, #1e130b);
+            box-shadow: 8px 12px 15px rgba(0,0,0,0.7);
+            z-index: 17;
+            top: 24px; left: 24px;
+        }
+
+        /* 盖上杯盖状态 */
+        .cup-container.lidded .cup-lid {
+            top: 27px;
+            left: 27px;
+            box-shadow: 2px 4px 8px rgba(0,0,0,0.5);
+        }
+
+        /* ==========================================================================
+           3. 左侧交互道具：狼毫毛笔
+           ========================================================================== */
+        .brush-prop {
+            left: 10%;
+            top: 60%;
+            width: 40px;
+            height: 180px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .brush-shaft {
+            width: 6px;
+            height: 130px;
+            background: linear-gradient(to right, #2b1f1d, #140d0c, #2b1f1d);
+            border-radius: 3px;
+            box-shadow: 3px 5px 8px rgba(0,0,0,0.5);
+            transition: transform 0.3s ease;
+        }
+
+        .brush-tip {
+            width: 12px;
+            height: 30px;
+            background: linear-gradient(to bottom, #1c1412 0%, #3d2b24 60%, #dedede 100%);
+            clip-path: polygon(50% 100%, 0 0, 100% 0);
+            box-shadow: 2px 3px 5px rgba(0,0,0,0.3);
+            transition: transform 0.3s ease;
+        }
+
+        .brush-prop.active .brush-shaft{
+            transform: translateY(-10px) rotate(-5deg);
+            filter: drop-shadow(0px 0px 8px rgba(255,180,100,0.6));
+        }
+        .brush-prop.active .brush-tip {
+            transform: translateY(-12px) translateX(6px) rotate(-5deg);
+            filter: drop-shadow(0px 0px 8px rgba(255,180,100,0.6));
+        }
+
+        /* ==========================================================================
+           4. 刊物本体与多页独立画布（Canvas）
+           ========================================================================== */
+        .book-container {
+            position: relative;
+            width: 450px;
+            height: 650px;
+            z-index: 5;
+            perspective: 1200px;
+        }
+
+        .book-page {
+            position: absolute;
+            width: 100%; height: 100%;
+            background-color: #f2e9d2;
+            background-image: radial-gradient(rgba(0,0,0,0.02) 1px, transparent 0);
+            background-size: 4px 4px;
+            padding: 45px 40px;
+            border: 2px solid #d4c5a1;
+            outline: 4px double #8a2a2a;
+            outline-offset: -12px;
+            box-shadow: 5px 10px 30px rgba(0, 0, 0, 0.7);
+            writing-mode: vertical-rl;
+            text-orientation: mixed;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-start;
+            opacity: 0;
+            visibility: hidden;
+            transition: transform 0.6s cubic-bezier(0.25, 1, 0.5, 1), opacity 0.4s ease, visibility 0.4s;
+        }
+
+        .book-page p {
+            text-indent: 0 !important;  /* 去掉首行缩进 */
+            margin: 0;        /* 去掉段落的上下外边距（有时它看起来也像缩进） */
+            padding: 0;       /* 去掉可能的内边距 */
+        }
+
+        .book-page.active {
+            opacity: 1;
+            visibility: visible;
+            z-index: 6;
+        }
+
+        .book-page.turning-out {
+            opacity: 0;
+            visibility: hidden;
+            z-index: 7;
+            transform: translateX(-140%) rotateZ(-8deg) scale(0.95);
+            transition: transform 0.7s cubic-bezier(0.55, 0, 1, 0.45), opacity 0.5s ease;
+        }
+
+        .note-canvas {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            z-index: 8;
+            pointer-events: none;
+        }
+
+        body.writing-mode .book-page.active .note-canvas {
+            pointer-events: auto;
+            cursor: crosshair;
+        }
+
+        .book-page h1 { font-size: 28px; color: #1a1a1a; margin-left: 25px; font-weight: 700; border-left: 2px dashed #8a2a2a; padding-left: 10px; }
+        .book-page h2 { font-size: 18px; color: #555; margin-left: 30px; }
+        .book-page p { font-size: 17px; color: #2b2b2b; line-height: 2.3; letter-spacing: 0.15em; text-align: justify; text-indent: 2em; margin-left: 15px; opacity: 0.9; }
+        .page-footer { position: absolute; bottom: 25px; left: 25px; writing-mode: horizontal-tb; font-size: 11px; color: #8a7a5a; font-family: monospace; }
+
+        /* ==========================================================================
+           5. 辅助按钮与时光机控制台面板
+           ========================================================================== */
+        .hint-bar {
+            position: absolute;
+            bottom: 4%;
+            color: #615043;
+            font-size: 13px;
+            letter-spacing: 0.2em;
+            z-index: 20;
+            text-align: center;
+            width: 100%;
+            pointer-events: none;
+        }
+        
+        .click-zone {
+            position: absolute;
+            top: 0; width: 25vw; height: 100vh;
+            z-index: 12;
+            cursor: pointer;
+        }
+        .click-zone.left { left: 0; }
+        .click-zone.right { right: 0; }
+        body.writing-mode .click-zone { display: none !important; }
+        
+        .clear-btn {
+            position: absolute;
+            bottom: 12%; left: 8%;
+            padding: 6px 12px;
+            background: transparent;
+            border: 1px solid #4a3629;
+            color: #8c7361;
+            font-size: 11px;
+            cursor: pointer;
+            z-index: 25;
+            display: none;
+            letter-spacing: 0.1em;
+        }
+        body.writing-mode .clear-btn { display: block; }
+        .clear-btn:hover { border-color: #8a2a2a; color: #8a2a2a; }
+
+        /* 💡 案头时光机（沙盒环境调试器） */
+        .time-machine-panel {
+            position: absolute;
+            bottom: 3%; right: 3%;
+            z-index: 30;
+            background: rgba(20, 15, 12, 0.7);
+            border: 1px solid #3a2e2b;
+            padding: 6px 10px;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .time-machine-panel label {
+            color: #8c7361;
+            font-size: 11px;
+            letter-spacing: 0.1em;
+        }
+        .time-machine-panel select {
+            background: #110b07;
+            border: 1px solid #4a3629;
+            color: #d4c5a1;
+            font-size: 11px;
+            padding: 2px 4px;
+            outline: none;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+<div id="post-wildfire">
+    <!-- 茶杯组件 -->
+    <div class="interactive-prop cup-container" id="tea-cup" onclick="toggleCupLid()">
+        <div class="cup-body">
+            <div class="cup-tea-liquid" id="tea-liquid"></div>
+        </div>
+        <div class="cup-lid"><div class="cap-tip"></div></div>
+    </div>
+
+    <!-- 毛笔组件 -->
+    <div class="interactive-prop brush-prop" id="desk-brush" onclick="toggleWritingMode()">
+        <div class="brush-shaft"></div>
+        <div class="brush-tip"></div>
+    </div>
+
+    <!-- 抹布按钮 -->
+    <button class="clear-btn" onclick="clearCurrentPageCanvas()">洗刷宣纸（擦除本页笔记）</button>
+
+    <!-- 左右点击翻页热区 -->
+    <div class="click-zone left" onclick="prevPage()"></div>
+    <div class="click-zone right" onclick="nextPage()"></div>
+
+    <!-- Django 文本注塑闭环容器 -->
+    <div id="django-raw-content" style="display: none;">
+        <h1>{{ article.category }}</h1>
+        <h2>序号：第 {{ article.sequence }} 札<br><br><b>{{ article.title }}</b></h2>
+        <hr>
+        {{ html_content|safe }}
+    </div>
+
+    <!-- 书本主体舞台 -->
+    <div class="book-container" id="book-stage"></div>
+    
+    <div class="hint-bar" id="status-hint">【 案头密札 】 点击右侧翻页 ｜ 点击左侧茶杯可开合杯盖 ｜ 点击毛笔可开启墨迹批注模式</div>
+
+    <!-- 💡 案头时光机组件 -->
+    <div class="time-machine-panel">
+        <label for="env-selector">案头时令:</label>
+        <select id="env-selector" onchange="onEnvSelectorChange()">
+            <option value="auto">⏱️ 实时光阴同步</option>
+            <option value="dawn">🌆 凌晨 (04:00)</option>
+            <option value="day">☀️ 白天 (12:00)</option>
+            <option value="dusk">🏮 傍晚 (18:00)</option>
+            <option value="night">🌌 黑夜 (23:00)</option>
+        </select>
+    </div>
+</div>
+
+<script>
+    // ==========================================================================
+    // 5. 全局状态机与核心配置
+    // ==========================================================================
+    let currentPageIndex = 0;
+    let pages = [];
+    let isWritingMode = false;
+    let teaWaterLevel = 4; 
+    const FIFTEEN_MINUTES = 15 * 60 * 1000;
+
+    document.addEventListener("DOMContentLoaded", () => {
+        // 1. 解析注入文本
+        const rawContainer = document.getElementById("django-raw-content");
+        const stage = document.getElementById("book-stage");
+        const rawHTML = rawContainer.innerHTML;
+        const pageContents = rawHTML.split(/<hr\s*\/?>/i);
+
+        pageContents.forEach((contentHTML, index) => {
+            const pageDiv = document.createElement("div");
+            pageDiv.className = `book-page ${index === 0 ? 'active' : ''}`;
+            pageDiv.innerHTML = `
+                <canvas class="note-canvas" id="canvas-page-${index}"></canvas>
+                <div style="white-space: pre-wrap;">${contentHTML}</div>
+                <div class="page-footer">新青年 · 第 ${index + 1} 页</div>
+            `;
+                // ${contentHTML}
+                // <div class="page-footer">新青年 · 第 ${index + 1} 页</div>
+            stage.appendChild(pageDiv);
+            initCanvasEngine(index);
+        });
+
+        pages = document.querySelectorAll(".book-page ");
+        
+        // 2. 启动茶水消耗沙漏
+        startTeaTimer();
+
+        // 3. 💡 启动全天候光影环境自适应引擎
+        initEnvironmentEngine();
+    });
+
+    // ==========================================================================
+    // 6. 💡 核心增量：全天候动态环境光影演进引擎
+    // ==========================================================================
+    let envTimer = null;
+    let forcedMode = "auto"; // 默认跟随系统实时时间
+
+    function initEnvironmentEngine() {
+        // 每分钟进行一次精确的轨道计算与光影重绘
+        updateAtmosphereVisuals();
+        envTimer = setInterval(updateAtmosphereVisuals, 60000);
+    }
+
+    function onEnvSelectorChange() {
+        forcedMode = document.getElementById("env-selector").value;
+        updateAtmosphereVisuals();
+    }
+
+    function updateAtmosphereVisuals() {
+        const container = document.getElementById("post-wildfire");
+        let hours, minutes;
+
+        // 1. 检查时光机是否开启了强制脱离现实控制
+        if (forcedMode === "auto") {
+            const now = new Date();
+            hours = now.getHours();
+            minutes = now.getMinutes();
+        } else {
+            // 沙盒模拟时间分配
+            if (forcedMode === "dawn") { hours = 4; minutes = 30; }
+            else if (forcedMode === "day") { hours = 12; minutes = 0; }
+            else if (forcedMode === "dusk") { hours = 18; minutes = 0; }
+            else if (forcedMode === "night") { hours = 23; minutes = 0; }
+        }
+
+        const totalMinutes = hours * 60 + minutes;
+        
+        let state = "night";
+        let bgStart = "#140e0c", bgEnd = "#080504";
+        let maskGradient = "";
+
+        // 2. 时刻轨道分流状态机
+        if (totalMinutes >= 240 && totalMinutes < 420) { 
+            // 🌆 【凌晨】 04:00 - 06:59 —— 青灰微光，寂静冷清
+            state = "dawn";
+            bgStart = "#0f151c"; bgEnd = "#070a0e";
+            maskGradient = `radial-gradient(circle at 20% 20%, rgba(150, 185, 215, 0.14) 0%, rgba(4, 6, 9, 0.96) 68%)`;
+        } 
+        else if (totalMinutes >= 420 && totalMinutes < 1020) { 
+            // ☀️ 【白天】 07:00 - 16:59 —— 自然光线，光晕随太阳折射角平缓移动
+            state = "day";
+            bgStart = "#362b28"; bgEnd = "#1f1816";
+            
+            // 计算白天的微幅阳光折射偏角
+            let dayProgress = (totalMinutes - 420) / 600; // 映射至 0.0 - 1.0
+            let sunX = 22 + dayProgress * 16; // 跨度控制在 22% ~ 38% 之间，幅度小而优雅
+            let sunY = 22 - Math.sin(dayProgress * Math.PI) * 7; // 正弦波迹，先上升后微落
+            
+            maskGradient = `radial-gradient(circle at ${sunX}% ${sunY}%, rgba(255, 248, 230, 0.32) 0%, rgba(255, 235, 210, 0.06) 40%, rgba(15, 12, 10, 0.93) 80%)`;
+        } 
+        else if (totalMinutes >= 1020 && totalMinutes < 1140) { 
+            // 🏮 【傍晚】 17:00 - 18:59 —— 暮色晚霞，触发“挑灯”双光源叠加
+            state = "dusk";
+            bgStart = "#281914"; bgEnd = "#140c09";
+            
+            let duskProgress = (totalMinutes - 1020) / 120;
+            let sunsetX = 38 + duskProgress * 6;
+            let sunsetY = 22 + duskProgress * 12; // 太阳西斜沉下入地平线
+            
+            // 💡 双重梯级辐射：左侧微弱夕阳残照 + 右侧上空亮起的暖黄色长明油灯（盏灯效果）
+            maskGradient = `radial-gradient(circle at 74% 24%, rgba(255, 190, 90, 0.32) 0%, rgba(255, 140, 50, 0.04) 35%, rgba(0,0,0,0) 65%), 
+                            radial-gradient(circle at ${sunsetX}% ${sunsetY}%, rgba(255, 100, 30, 0.15) 0%, rgba(18, 9, 6, 0.95) 75%)`;
+        } 
+        else { 
+            // 🌌 【黑夜】 19:00 - 03:59 —— 暗夜红木，全站聚焦右侧孤灯高光
+            state = "night";
+            bgStart = "#140e0c"; bgEnd = "#080504";
+            // 右侧精细对焦的一盏孤灯圈
+            maskGradient = `radial-gradient(circle at 24% 24%, rgba(255, 195, 100, 0.26) 0%, rgba(255, 145, 60, 0.03) 42%, rgba(4, 2, 1, 0.96) 75%)`;
+        }
+
+        // 3. 渲染注塑到页面结构中
+        container.style.setProperty('--env-bg', `linear-gradient(135deg, ${bgStart} 0%, ${bgEnd} 100%)`);
+        container.style.setProperty('--dynamic-halo', maskGradient);
+        
+        // 切换类名名册以供后期扩展样式挂钩
+        container.className = `env-${state}`;
+    }
+
+    // ==========================================================================
+    // 7. 独立画布写画与 LocalStorage 缓存引擎
+    // ==========================================================================
+    function initCanvasEngine(index) {
+        setTimeout(() => {
+            const canvas = document.getElementById(`canvas-page-${index}`);
+            if (!canvas) return;
+            const ctx = canvas.getContext("2d");
+            const rect = canvas.getBoundingClientRect();
+            canvas.width = rect.width;
+            canvas.height = rect.height;
+            
+            ctx.strokeStyle = "rgba(18, 18, 18, 0.82)";
+            ctx.lineWidth = 3.5;
+            ctx.lineCap = "round";
+            ctx.lineJoin = "round";
+
+            const cachedData = localStorage.getItem(`new_youth_page_note_${index}`);
+            if (cachedData) {
+                const img = new Image();
+                img.onload = () => { ctx.drawImage(img, 0, 0); };
+                img.src = cachedData;
+            }
+
+            let isDrawing = false;
+            let lastX = 0; let lastY = 0;
+
+            canvas.addEventListener("mousedown", (e) => {
+                if (!isWritingMode) return;
+                isDrawing = true;
+                [lastX, lastY] = [e.clientX - rect.left, e.clientY - rect.top];
+            });
+
+            canvas.addEventListener("mousemove", (e) => {
+                if (!isDrawing || !isWritingMode) return;
+                ctx.beginPath();
+                ctx.moveTo(lastX, lastY);
+                const currentX = e.clientX - rect.left;
+                const currentY = e.clientY - rect.top;
+                ctx.lineTo(currentX, currentY);
+                ctx.stroke();
+                [lastX, lastY] = [currentX, currentY];
+            });
+
+            canvas.addEventListener("mouseup", () => {
+                if (!isDrawing) return;
+                isDrawing = false;
+                localStorage.setItem(`new_youth_page_note_${index}`, canvas.toDataURL());
+            });
+            canvas.addEventListener("mouseleave", () => { isDrawing = false; });
+        }, 120);
+    }
+
+    function toggleWritingMode() {
+        const body = document.body;
+        const brush = document.getElementById("desk-brush");
+        const hint = document.getElementById("status-hint");
+        isWritingMode = !isWritingMode;
+
+        if (isWritingMode) {
+            body.classList.add("writing-mode");
+            brush.classList.add("active");
+            hint.innerHTML = "【 砚池挥毫 】 当前处于批注模式，可在书页上肆意写画 ｜ 再次点击毛笔可退回复阅模式";
+        } else {
+            body.classList.remove("writing-mode");
+            brush.classList.remove("active");
+            hint.innerHTML = "【 案头密札 】 点击右侧翻页 ｜ 点击左侧茶杯可开合杯盖 ｜ 点击毛笔可开启/退出墨迹批注模式";
+        }
+    }
+
+    function clearCurrentPageCanvas() {
+        if(confirm("确定要洗刷这张宣纸，抹去本页的所有涂鸦批注吗？")) {
+            const canvas = document.getElementById(`canvas-page-${currentPageIndex}`);
+            const ctx = canvas.getContext("2d");
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            localStorage.removeItem(`new_youth_page_note_${currentPageIndex}`);
+        }
+    }
+
+    // ==========================================================================
+    // 8. 茶水时间沙漏
+    // ==========================================================================
+    function toggleCupLid() {
+        document.getElementById("tea-cup").classList.toggle("lidded");
+    }
+
+    function startTeaTimer() {
+        const liquid = document.getElementById("tea-liquid");
+        setInterval(() => {
+            teaWaterLevel--;
+            if (teaWaterLevel < 0) teaWaterLevel = 4;
+            updateTeaVisualLevel(liquid);
+        }, FIFTEEN_MINUTES);
+    }
+
+    function updateTeaVisualLevel(liquidElement) {
+        switch(teaWaterLevel) {
+            case 4: liquidElement.style.transform = "scale(1)"; liquidElement.style.opacity = "0.85"; break;
+            case 3: liquidElement.style.transform = "scale(0.85)"; liquidElement.style.opacity = "0.75"; break;
+            case 2: liquidElement.style.transform = "scale(0.7)"; liquidElement.style.opacity = "0.6"; break;
+            case 1: liquidElement.style.transform = "scale(0.5)"; liquidElement.style.opacity = "0.3"; break;
+            case 0: liquidElement.style.transform = "scale(0)"; liquidElement.style.opacity = "0"; break;
+        }
+    }
+
+    // ==========================================================================
+    // 9. 基础翻页逻辑
+    // ==========================================================================
+    function nextPage() {
+        if (isWritingMode) return;
+        if (currentPageIndex < pages.length - 1) {
+            const currentEl = pages[currentPageIndex];
+            currentEl.classList.remove("active");
+            currentEl.classList.add("turning-out");
+            currentPageIndex++;
+            pages[currentPageIndex].classList.add("active");
+        }
+    }
+
+    function prevPage() {
+        if (isWritingMode) return;
+        if (currentPageIndex > 0) {
+            const currentEl = pages[currentPageIndex];
+            currentEl.classList.remove("active");
+            currentPageIndex--;
+            const prevEl = pages[currentPageIndex];
+            prevEl.classList.remove("turning-out");
+            prevEl.classList.add("active");
+        }
+    }
+
+    document.addEventListener("keydown", (e) => {
+        if (isWritingMode) return;
+        if (e.key === "ArrowRight" || e.key === " ") nextPage();
+        if (e.key === "ArrowLeft") prevPage();
+    });
+</script>
+</body>
+</html>

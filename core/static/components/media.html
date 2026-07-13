@@ -1,0 +1,277 @@
+<!-- ─── 侧边栏外壳 ─── -->
+<div id="siren-media-drawer" class="media-drawer">
+    
+    <!-- 1. 顶部情报与视听区 -->
+    <div class="media-upper-zone">
+        <div class="disc-wrapper">
+            <div id="msr-disc" class="msr-disc"></div>
+        </div>
+        <div class="track-info">
+            <h2 id="track-title">未加载音频</h2>
+            <p id="track-artist">SIREN RECORDS</p>
+            <div class="track-meta">
+                <span id="track-code">TRK-00</span>
+                <span id="track-bpm">BPM --</span>
+            </div>
+        </div>
+        <!-- 实时波形画布 -->
+        <canvas id="visualizer-canvas" width="120" height="60"></canvas>
+    </div>
+
+    <!-- 2. 底部 Maimai 滚轮区 -->
+    <div class="media-lower-zone">
+        <div class="carousel-container">
+            <button class="arrow-btn prev-btn" onclick="switchCard(-1)">&lt;</button>
+            <div id="carousel-track" class="carousel-track">
+                <!-- 卡片由 JS 动态渲染注入 -->
+            </div>
+            <button class="arrow-btn next-btn" onclick="switchCard(1)">&gt;</button>
+        </div>
+        
+        <!-- 确认部署按钮 -->
+        <button id="apply-media-btn" class="apply-btn" onclick="applyToSystem()">
+            [ DEPLOY // 确认部署音频 ]
+        </button>
+    </div>
+</div>
+
+<!-- ─── 专属战术样式 ─── -->
+<style>
+.media-drawer {
+    position: fixed;
+    top: 60px; /* 避开你的顶部状态栏 */
+    left: -450px; /* 默认隐藏在屏幕左侧外 */
+    width: 420px;
+    height: calc(100vh - 60px);
+    background: rgba(20, 22, 24, 0.85);
+    backdrop-filter: blur(20px);
+    border-right: 2px solid #00a2e8;
+    box-shadow: 5px 0 25px rgba(0,0,0,0.5);
+    transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+    z-index: 999;
+    display: flex;
+    flex-direction: column;
+    padding: 20px;
+    box-sizing: border-box;
+    color: #fff;
+    font-family: monospace;
+}
+/* 当激活时，向右滑入 */
+.media-drawer.active {
+    transform: translateX(450px);
+}
+
+/* 顶部信息布局 */
+.media-upper-zone {
+    display: flex;
+    align-items: center;
+    border-bottom: 1px solid rgba(255,255,255,0.1);
+    padding-bottom: 20px;
+    position: relative;
+}
+.msr-disc {
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #222 30%, #050505 40%, #111 70%);
+    border: 3px solid #333;
+    animation: spin 12s linear infinite;
+    animation-play-state: paused;
+}
+@keyframes spin { 100% { transform: rotate(360deg); } }
+
+.track-info { margin-left: 15px; flex-grow: 1; }
+.track-info h2 { font-size: 18px; color: #ffde00; margin: 0 0 5px 0; }
+.track-info p { font-size: 12px; color: #aaa; margin: 0; }
+.track-meta { margin-top: 5px; font-size: 10px; color: #00a2e8; }
+
+/* Maimai 滚轮核心 CSS 3D 视觉 */
+.media-lower-zone {
+    flex-grow: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    margin-top: 30px;
+}
+.carousel-container {
+    display: flex;
+    align-items: center;
+    position: relative;
+    height: 180px;
+    overflow: hidden;
+}
+.carousel-track {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 100%;
+    height: 100%;
+    position: relative;
+}
+/* 卡片基础样式与三态过渡 */
+.media-card {
+    position: absolute;
+    width: 100px;
+    height: 140px;
+    background: #1e2124;
+    border: 1px solid #444;
+    transition: all 0.4s ease;
+    opacity: 0;
+    pointer-events: none;
+    transform: scale(0.6) translateZ(-100px);
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding: 8px;
+    box-sizing: border-box;
+}
+.media-card img {
+    position: absolute; top:0; left:0; width:100%; height:100%; object-fit: cover; z-index: 1; opacity: 0.6;
+}
+.media-card span { z-index: 2; font-size: 10px; text-shadow: 1px 1px 3px #000; overflow: hidden; white-space: nowrap; }
+
+/* 核心：C位聚焦与左右两侧悬挂 */
+.media-card.active {
+    opacity: 1; pointer-events: auto;
+    transform: scale(1.1) cubic-bezier(0.25, 0.8, 0.25, 1);
+    border-color: #ffde00;
+    box-shadow: 0 0 15px rgba(255, 222, 0, 0.3);
+    z-index: 10;
+}
+.media-card.prev {
+    opacity: 0.5; pointer-events: auto;
+    transform: translateX(-110px) scale(0.85) rotateY(20deg);
+    z-index: 5;
+}
+.media-card.next {
+    opacity: 0.5; pointer-events: auto;
+    transform: translateX(110px) scale(0.85) rotateY(-20deg);
+    z-index: 5;
+}
+
+.arrow-btn {
+    background: none; border: 1px solid #555; color: #fff; cursor: pointer; padding: 10px; z-index: 20;
+}
+.arrow-btn:hover { border-color: #00a2e8; color: #00a2e8; }
+.apply-btn {
+    width: 100%; padding: 12px; background: #00a2e8; border: none; color: #fff; font-weight: bold; cursor: pointer; transition: 0.2s;
+}
+.apply-btn:hover { background: #ffde00; color: #000; }
+</style>
+
+<!-- ─── 专属控制逻辑 ─── -->
+<script>
+let mediaData = [];
+let currentIdx = 0;
+let previewAudio = new Audio();
+previewAudio.preload = "none";
+let debounceTimer = null;
+
+// 1. 异步从 Django 路由拉取多媒体库
+function initMediaDrawer() {
+    fetch('/api/media/') // 你的 Django JSON 数据接口
+        .then(res => res.json())
+        .then(data => {
+            mediaData = data;
+            renderCarousel();
+            updateFocusedDisplay();
+        });
+}
+
+// 2. 动态渲染 Maimai 滚轮卡片
+function renderCarousel() {
+    const track = document.getElementById('carousel-track');
+    track.innerHTML = '';
+    mediaData.forEach((item, index) => {
+        const card = document.createElement('div');
+        card.className = `media-card`;
+        card.id = `card-${index}`;
+        card.innerHTML = `<img src="${item.cover_url}"><span>${item.title}</span>`;
+        track.appendChild(card);
+    });
+    updateCardClasses();
+}
+
+function updateCardClasses() {
+    mediaData.forEach((_, index) => {
+        const card = document.getElementById(`card-${index}`);
+        card.className = 'media-card'; // 重置
+        if (index === currentIdx) card.classList.add('active');
+        else if (index === (currentIdx - 1 + mediaData.length) % mediaData.length) card.classList.add('prev');
+        else if (index === (currentIdx + 1) % mediaData.length) card.classList.add('next');
+    });
+}
+
+// 3. 拨动滚轮逻辑
+function switchCard(direction) {
+    if (mediaData.length === 0) return;
+    currentIdx = (currentIdx + direction + mediaData.length) % mediaData.length;
+    updateCardClasses();
+    updateFocusedDisplay();
+
+    // 防抖处理：用户快速连续切歌时，不重复触发音频加载，停下250ms后才触发5秒试听
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(triggerPreviewAudition, 250);
+}
+
+// 4. 更新上方情报板
+function updateFocusedDisplay() {
+    const cur = mediaData[currentIdx];
+    if (!cur) return;
+    document.getElementById('track-title').innerText = cur.title;
+    document.getElementById('track-artist').innerText = cur.artist || 'UNKNOWN';
+    document.getElementById('track-code').innerText = cur.track_code;
+    document.getElementById('track-bpm').innerText = `BPM ${cur.bpm}`;
+}
+
+// 5. 核心：触发5秒超轻量采样循环
+function triggerPreviewAudition() {
+    const cur = mediaData[currentIdx];
+    previewAudio.pause();
+    
+    // 💡 联动第一步：向全局宣告进入试听态，让主网页把大背景虚化掉！
+    window.dispatchEvent(new CustomEvent('terminal-media-audition-start'));
+    document.getElementById('msr-disc').style.animationPlayState = 'paused';
+
+    // 加载 Python 脚本切出来的 60KB 超轻量级试听音频
+    previewAudio.src = cur.preview_audio_url; 
+    previewAudio.play().then(() => {
+        document.getElementById('msr-disc').style.animationPlayState = 'running';
+    }).catch(e => console.log("等待交互触发播放"));
+
+    // 5秒强行拦截循环
+    previewAudio.ontimeupdate = () => {
+        if (previewAudio.currentTime >= cur.preview_duration) {
+            previewAudio.currentTime = 0;
+        }
+    };
+}
+
+// 6. 核心：点击确认部署，向外界广播换歌通知！
+function applyToSystem() {
+    const cur = mediaData[currentIdx];
+    previewAudio.pause();
+    document.getElementById('msr-disc').style.animationPlayState = 'paused';
+
+    // 💡 核心联动广播：把选中的完整版视频流地址推出去
+    window.dispatchEvent(new CustomEvent('terminal-media-apply', {
+        detail: {
+            videoUrl: cur.video_url,
+            title: cur.title,
+            artist: cur.artist
+        }
+    }));
+}
+
+// 侧边栏显隐总开关
+function toggleMediaDrawer() {
+    const drawer = document.getElementById('siren-media-drawer');
+    drawer.classList.toggle('active');
+    if(drawer.classList.contains('active') && mediaData.length === 0) {
+        initMediaDrawer();
+    } else if (!drawer.classList.contains('active')) {
+        previewAudio.pause();
+        window.dispatchEvent(new CustomEvent('terminal-media-audition-end'));
+    }
+}
+</script>

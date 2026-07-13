@@ -1,0 +1,903 @@
+{% load static %}
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rhodes Island Terminal - Cyainos</title>
+    <link rel="stylesheet" href= {% static 'css/home.css' %}>
+    <style>
+        /* --- 基础样式与复位 --- */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: "Helvetica Neue", Helvetica, "PingFang SC", "Microsoft YaHei", Arial, sans-serif;
+        }
+        
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #0c0d0e;
+            color: #ffffff;
+            font-size: 14px;
+        }
+
+        /* --- 核心层级控制 --- */
+        .page-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            width: 100vw;
+            height: 100vh;
+        }
+
+
+
+        /* ==========================================================================
+        PRTS 智能全屏背景视频渲染系统
+        ========================================================================== */
+
+        /* 最外层容器：强制锁定视口、防止鼠标拦截 */
+        .video-bg-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 0; /* 置于底层 */
+            overflow: hidden;
+            background-color: #08090a; /* 兜底极暗色 */
+            pointer-events: none; /* 核心：事件穿透，不影响上一层UI的点击 */
+        }
+
+        /* 1. 背景基础视频（默认全屏铺满） */
+        .v-bg-blur {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transform-origin: center center; /* 严格以正中心为缩放原点 */
+            transition: filter 0.6s ease, transform 0.6s ease;
+        }
+
+        /* 2. 战术半透明滤镜遮罩 */
+        .video-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            /* 135度战术渐变压暗 */
+            background: linear-gradient(135deg, rgba(12, 26, 36, 0.7) 0%, rgba(8, 9, 10, 0.85) 70%);
+            backdrop-filter: blur(1px);
+        }
+
+        /* 3. 中央核心显示层容器（绝对以正中心点定位缩放） */
+        .v-fg-core-wrapper {
+            position: absolute;
+            top: 50%;
+            left: 35%;
+            transform: translate(-50%, -50%) scale(0.9); /* 以几何中心对齐并微调缩放基准 */
+            z-index: 2;
+            background-color: #000000;
+            box-shadow: 0 0 40px rgba(0, 0, 0, 0.9), 0 0 15px rgba(0, 210, 255, 0.15);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            display: none; /* 默认隐藏，交由JS状态机控制 */
+            transition: opacity 0.4s ease;
+        }
+
+        .v-fg-core {
+            width: 100%;
+            height: 100%;
+            object-fit: contain; /* 完整容纳不剪裁 */
+        }
+
+        /* ==========================================================================
+        状态机样式切换（通过 JS 动态赋予类名实现中心缩放调节）
+        ========================================================================== */
+
+        /* --- 场景 A：当视频被判定为 竖屏 时 --- */
+        .video-bg-container.is-vertical .v-bg-blur {
+            filter: blur(25px) brightness(0.35); /* 背景极度模糊并调暗，形成氛围灯光 */
+            transform: scale(1.15); /* 稍微放大15%，消除高斯模糊带来的边缘白边白缝 */
+        }
+
+        .video-bg-container.is-vertical .v-fg-core-wrapper {
+            display: block; /* 激活中央竖屏框 */
+            height: 88vh;   /* 高度自适应视口的88% */
+            aspect-ratio: 9 / 16; /* 强行锁定 9:16 街机/手机标准长宽比 */
+        }
+
+        /* --- 场景 B：当视频被判定为 横屏 时 --- */
+        .video-bg-container.is-horizontal .v-bg-blur {
+            filter: blur(0px) brightness(0.6); /* 拒绝模糊，回归清晰BGA，但轻微压暗保护文字 */
+            transform: scale(1.0);
+        }
+
+        .video-bg-container.is-horizontal .v-fg-core-wrapper {
+            display: none; /* 彻底隐去中央框，让路给全屏大画面 */
+        }
+
+        /* --- 4. 附加方舟战术拐角修饰线 --- */
+        .ark-corner {
+            position: absolute;
+            width: 12px;
+            height: 12px;
+            border: 2px solid #00d2ff; /* 罗德岛标志性科技蓝 */
+            pointer-events: none;
+        }
+        .ark-corner.tl { top: -2px; left: -2px; border-right: none; border-bottom: none; }
+        .ark-corner.tr { top: -2px; right: -2px; border-left: none; border-bottom: none; }
+        .ark-corner.bl { bottom: -2px; left: -2px; border-right: none; border-top: none; }
+        .ark-corner.br { bottom: -2px; right: -2px; border-left: none; border-top: none; }
+
+        /* 特定卡片风格定制 */
+        /* 内容更新 (原本的采购中心，明亮蓝风格) */
+        .style-store {
+            background-color: #0098db !important;
+            border: none;
+        }
+        .style-store:hover {
+            background-color: #00b0f0 !important;
+        }
+        .style-store .grid-en { color: rgba(255,255,255,0.6) !important; }
+        .style-store .grid-zh { color: #ffffff; }
+
+        /* “我的” 占据右下角跨行大格子（替代原本的基建大系统） */
+        .style-profile {
+            grid-column: 3;
+            grid-row: 1 / span 2;
+            background-color: #e3e6e8 !important;
+        }
+        .style-profile:hover {
+            background-color: #f0f3f5 !important;
+        }
+        .style-profile .grid-en { color: #7b8890 !important; }
+        .style-profile .grid-zh { color: #111111; font-size: 22px; font-weight: 900; margin-top: 10px;}
+        
+        /* 警示性提示数字（高红、深蓝，完美还原游戏内基建提示） */
+        .profile-badges {
+            display: flex;
+            gap: 6px;
+            margin-top: auto;
+        }
+        .p-badge {
+            font-size: 10px;
+            font-weight: bold;
+            padding: 2px 6px;
+            color: #fff;
+            font-family: monospace;
+        }
+        .p-badge.red { background-color: #d11717; }
+        .p-badge.blue { background-color: #006699; }
+
+        /* --- 全局动画定义 --- */
+        @keyframes rotate-sphere {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        @keyframes pulse-glow {
+            0%, 100% { filter: drop-shadow(0 0 5px rgba(255,222,0,0.2)); }
+            50% { filter: drop-shadow(0 0 20px rgba(255,222,0,0.5)); }
+        }
+        @keyframes blink-text {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.4; }
+        }
+
+        /* 悬浮交互涟漪效果 */
+        .ripple-effect {
+            position: relative;
+            overflow: hidden;
+        }
+
+    </style>
+</head>
+<body>
+
+    <div class="page-container">
+        
+        <!-- ================= LAYER 1: 神经连接初始化加载界面 ================= -->
+        <div id="loading-screen" onclick="enterTerminal()">
+            <!-- 黄金分割横轴线 -->
+            <div class="loading-axis">
+                <div class="axis-line"></div>
+                <div class="axis-percent">60%</div>
+                <div class="axis-line"></div>
+            </div>
+
+            <!-- 核心三维晶格结构 -->
+            <div class="sphere-wrapper">
+                <!-- 高阶科幻立体线框几何SVG -->
+                <svg class="sphere-svg" viewBox="0 0 100 100">
+                    <defs>
+                        <style>
+                            .net-line { stroke: #ffde00; stroke-width: 0.4; opacity: 0.5; fill: none; }
+                            .net-node { fill: #ffde00; r: 0.8; }
+                            .outer-ring { stroke: #ffde00; stroke-width: 0.2; stroke-dasharray: 2 2; fill: none; opacity: 0.3; }
+                        </style>
+                    </defs>
+                    <circle cx="50" cy="50" r="45" class="outer-ring" />
+                    <!-- 外围节点多边形连接线 -->
+                    <polygon points="50,8 85,25 85,65 50,92 15,65 15,25" class="net-line" />
+                    <polygon points="50,18 75,32 75,60 50,80 25,60 25,32" class="net-line" />
+                    <!-- 内外交错链接骨架 -->
+                    <line x1="50" y1="8" x2="50" y2="18" class="net-line" />
+                    <line x1="85" y1="25" x2="75" y2="32" class="net-line" />
+                    <line x1="85" y1="65" x2="75" y2="60" class="net-line" />
+                    <line x1="50" y1="92" x2="50" y2="80" class="net-line" />
+                    <line x1="15" y1="65" x2="25" y2="60" class="net-line" />
+                    <line x1="15" y1="25" x2="25" y2="32" class="net-line" />
+                    <!-- 横向核心加强筋 -->
+                    <line x1="15" y1="25" x2="85" y2="25" class="net-line" />
+                    <line x1="15" y1="65" x2="85" y2="65" class="net-line" />
+                    <line x1="25" y1="32" x2="75" y2="32" class="net-line" />
+                    <line x1="25" y1="60" x2="75" y2="60" class="net-line" />
+                    <!-- 晶格交汇核心质点 -->
+                    <circle cx="50" cy="8" class="net-node" />
+                    <circle cx="85" cy="25" class="net-node" />
+                    <circle cx="85" cy="65" class="net-node" />
+                    <circle cx="50" cy="92" class="net-node" />
+                    <circle cx="15" cy="65" class="net-node" />
+                    <circle cx="15" cy="25" class="net-node" />
+                    <circle cx="50" cy="18" class="net-node" />
+                    <circle cx="75" cy="32" class="net-node" />
+                    <circle cx="75" cy="60" class="net-node" />
+                    <circle cx="50" cy="80" class="net-node" />
+                    <circle cx="25" cy="60" class="net-node" />
+                    <circle cx="25" cy="32" class="net-node" />
+                </svg>
+
+                <!-- 中心浮动框 -->
+                <div class="server-box">
+                    <div class="server-title">服务器</div>
+                    <div class="server-name">泰拉</div>
+                    <div class="server-id">0</div>
+                </div>
+            </div>
+
+            <div class="loading-tip">正在尝试与 Rhodes Island™ 取得神经连接</div>
+            <div class="click-hint">点击屏幕建立连接 CONNECT TO SYSTEM</div>
+        </div>
+
+
+        <!-- ================= LAYER 2: 明日方舟主界面系统 ================= -->
+        <div id="main-ui">
+            
+
+            <!-- 顶栏数据与功能按钮 -->
+            <div class="top-bar">
+                <div class="top-left-icons">
+                    <!-- 设置 -->
+                    <svg class="sys-icon" viewBox="0 0 24 24"><path d="M19.43 12.98c.04-.32.07-.64.07-.98s-.03-.66-.07-.98l2.11-1.65c.19-.15.24-.42.12-.64l-2-3.46c-.12-.22-.39-.3-.61-.22l-2.49 1c-.52-.4-1.08-.73-1.69-.98l-.38-2.65C14.46 2.18 14.25 2 14 2h-4c-.25 0-.46.18-.49.42l-.38 2.65c-.61.25-1.17.59-1.69.98l-2.49-1c-.23-.09-.49 0-.61.22l-2 3.46c-.13.22-.07.49.12.64l2.11 1.65c-.04.32-.07.65-.07.98s.03.66.07.98l-2.11 1.65c-.19.15-.24.42-.12.64l2 3.46c.12.22.39.3.61.22l2.49-1c.52.4 1.08.73 1.69.98l.38 2.65c.03.24.24.42.49.42h4c.25 0 .46-.18.49-.42l.38-2.65c.61-.25 1.17-.59 1.69-.98l2.49 1c.23.09.49 0 .61-.22l2-3.46c.12-.22.07-.49-.12-.64l-2.11-1.65zM12 15.5c-1.93 0-3-1.57-3-3.5s1.07-3.5 3-3.5 3 1.57 3 3.5-1.07 3.5-3 3.5z"/></svg>
+                    <!-- 警告警告 -->
+                    <svg class="sys-icon" viewBox="0 0 24 24"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg>
+                    <!-- 邮件邮件 -->
+                    <svg class="sys-icon" viewBox="0 0 24 24"><path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-.2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/></svg>
+                </div>
+                
+                <!-- 顶栏状态替代指标（合成玉、源石资产感） -->
+                <div class="top-right-status">
+                    <div class="status-item">
+                        <span class="status-label">SYS_PRIME</span>
+                        <span class="status-val gold">19</span>
+                    </div>
+                    <div class="status-item">
+                        <span class="status-label">DATA_LINK</span>
+                        <span class="status-val">81899</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 左侧核心看盘（个人身份层） -->
+            <div class="left-panel">
+                <div class="user-info-card">
+                    <div class="lv-badge">
+                        <span>LV</span>
+                        <var>19</var>
+                    </div>
+                    <div class="profile-text">
+                        <div class="user-name">Cyainos</div>
+                        <div class="user-uid">ID: 561895347 | VER 2.7.41</div>
+                    </div>
+                </div>
+
+                <div class="left-sub-buttons">
+                    <div class="btn-sub-left rotate-element-left"><span class="skew-restore">好友</span></div>
+                    <div class="btn-sub-left rotate-element-left" onclick="openMasterTerminal()"><span class="skew-restore">档案</span></div>
+                </div>
+            </div>
+
+            <!-- 右侧高性能交互矩阵 -->
+            <div class="right-dashboard">
+                
+                <!-- 模块一：核心终端 (替换为 San值/体力 系统) -->
+                <div class="terminal-panel rotate-element-right" onclick="alert('进入战术神经终端...')">
+                    <div class="terminal-deco-line"></div>
+                    <div class="terminal-content rotate-restore">
+                        <div class="terminal-main-text">
+                            <h2>终端</h2>
+                            <p>PRTS // TERMINAL</p>
+                        </div>
+                        <div class="sanity-display">
+                            <div class="sanity-num-wrapper">
+                                <span class="sanity-current">195</span>
+                                <span class="sanity-max">/ 195</span>
+                            </div>
+                            <span class="sanity-label">当前 SAN 值</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 模块二：核心内容层（文章、小游戏） -->
+                <div class="core-modules-row">
+                    <!-- 编队 -> 文章 -->
+                    <div class="btn-core rotate-element-right" onclick="window.location.href='{% url 'articles:detail' 1 %}'">
+                        <div class="btn-core-inner rotate-restore">
+                            <h3>文章</h3>
+                            <span>Articles & Logs</span>
+                        </div>
+                    </div>
+                    <!-- 干员 -> 小游戏 -->
+                    <div class="btn-core rotate-element-right" onclick="alert('神经元小游戏矩阵已就绪...')">
+                        <div class="btn-core-inner rotate-restore">
+                            <h3>小游戏</h3>
+                            <span>Mini-Games</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 模块三：非冗余多拓展接口网格 -->
+                <div class="grid-modules-layout">
+                    <!-- 采购中心 -> 内容更新 -->
+                    <div class="btn-grid rotate-element-right style-store" onclick="alert('连接到前沿内容补给站...')">
+                        <div class="btn-grid-inner rotate-restore">
+                            <span class="grid-en">Store</span>
+                            <span class="grid-zh">内容更新</span>
+                        </div>
+                    </div>
+
+                    <!-- 任务 -> 功能更新 -->
+                    <div class="btn-grid rotate-element-right" onclick="openChangelog()">
+                        <div class="btn-grid-inner rotate-restore">
+                            <span class="grid-en">Features</span>
+                            <span class="grid-zh">功能更新</span>
+                        </div>
+                    </div>
+
+                    <!-- 基建 -> 我的 (跨两行大格) -->
+                    <div class="btn-grid rotate-element-right style-profile" onclick="alert('打开个人全景枢纽...')">
+                        <div class="btn-grid-inner rotate-restore">
+                            <span class="grid-en">Profile</span>
+                            <span class="grid-zh">我的</span>
+                            <div class="profile-badges">
+                                <span class="p-badge red">! 3</span>
+                                <span class="p-badge blue">▲ 47</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 公开招募 -> 社区探索 -->
+                    <div class="btn-grid rotate-element-right" onclick="alert('正在检索全网社交矩阵节点...')">
+                        <div class="btn-grid-inner rotate-restore">
+                            <span class="grid-en">Community</span>
+                            <span class="grid-zh">社区探索</span>
+                        </div>
+                    </div>
+
+                    <!-- 干员寻访 -> 资源搜索 -->
+                    <div class="btn-grid rotate-element-right" onclick="alert('启动数据检索雷达寻访资源...')">
+                        <div class="btn-grid-inner rotate-restore">
+                            <span class="grid-en">Search</span>
+                            <span class="grid-zh">资源搜索</span>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            {% include "members/terminal_modal.html" %}
+            <canvas id="maskCanvas" style="display: none;"></canvas>
+            <canvas id="logCanvas" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 50; pointer-events: none; display: none;"></canvas>
+
+        </div>
+
+    </div>
+
+    <!-- 交互控制脚本 -->
+    <script>
+        // 自动加载进度模拟，到达100%后提示可点击
+        let percentEl = document.querySelector('.axis-percent');
+        let currentPercent = 60;
+        const SYSTEM_DEFAULT_VIDEO = "{% static 'bg_videos/test_bga.mp4' %}";
+        console.log("PRTS 核心静态视频路径编译成功:", SYSTEM_DEFAULT_VIDEO);
+        
+        let timer = setInterval(() => {
+            if (currentPercent < 100) {
+                currentPercent += Math.floor(Math.random() * 8) + 1;
+                if (currentPercent > 100) currentPercent = 100;
+                percentEl.innerText = currentPercent + "%";
+            } else {
+                clearInterval(timer);
+                document.querySelector('.loading-tip').innerText = "与 Rhodes Island™ 神经连接已建立";
+                document.querySelector('.loading-tip').style.color = "#ffde00";
+            }
+        }, 150);
+
+    function initVideoBackground(videoUrl) {
+        // 防止重复创建
+        if (document.getElementById('bgVideoCore')) return;
+
+        // 创建最外层包裹容器
+        const videoContainer = document.createElement('div');
+        videoContainer.className = 'video-bg-container';
+
+        // 纯 JS 动态构建双层 BGA 架构
+        // 背景层负责氛围（双层共用同一个 videoUrl 源），前景层负责在中心完整呈现竖屏
+        videoContainer.innerHTML = `
+            <video id="bgVideoBlur" class="v-bg-blur" src="${videoUrl}" loop muted autoplay playsinline>您的浏览器不支持 video 标签。</video>
+            
+            <div class="video-overlay"></div>
+            
+            <div class="v-fg-core-wrapper">
+                <video id="bgVideoCore" class="v-fg-core" src="${videoUrl}" loop muted autoplay playsinline></video>
+                <div class="ark-corner tl"></div>
+                <div class="ark-corner tr"></div>
+                <div class="ark-corner bl"></div>
+                <div class="ark-corner br"></div>
+            </div>
+        `;
+
+        // 将动态生成的容器塞入主 UI（#main-ui）的最底层
+        const mainUi = document.getElementById('main-ui');
+        if (mainUi) {
+            mainUi.insertBefore(videoContainer, mainUi.firstChild);
+        }
+
+        // 【智能判断核心】等视频元数据加载完成后，自动通过长宽比判断横竖屏
+        const coreVideo = document.getElementById('bgVideoCore');
+        if (coreVideo) {
+            coreVideo.onloadedmetadata = function() {
+                const container = document.querySelector('.video-bg-container');
+                
+                if (this.videoWidth < this.videoHeight * 1.2) {
+                    // 触发条件：宽度 < 高度 -> 判定为竖屏（如 maima/Phigros 谱面）
+                    container.classList.add('is-vertical');
+                    container.classList.remove('is-horizontal');
+                } else {
+                    // 触发条件：宽度 >= 高度 -> 判定为常规横屏 MV
+                    container.classList.add('is-horizontal');
+                    container.classList.remove('is-vertical');
+                    }
+                };
+            }
+        }
+
+        // 点击切换到主系统界面
+        function enterTerminal() {
+            if (currentPercent < 100) {
+                // 如果没加载完点击，直接拉满
+                currentPercent = 100;
+                percentEl.innerText = "100%";
+                document.querySelector('.loading-tip').innerText = "与 Rhodes Island™ 神经连接已建立";
+                document.querySelector('.loading-tip').style.color = "#ffde00";
+                return;
+            }
+            
+            const loader = document.getElementById('loading-screen');
+            const mainUi = document.getElementById('main-ui');
+            
+            loader.classList.add('fade-out');
+            const videoUrl = SYSTEM_DEFAULT_VIDEO;
+
+            // 执行注入
+            initVideoBackground(videoUrl);
+
+            initAudioGraph();
+
+            const container = document.querySelector('.video-bg-container');
+            const blurVideo = document.getElementById('bgVideoBlur');
+            const coreVideo = document.getElementById('bgVideoCore');
+
+            // 根据横竖屏状态决定让哪个视频发声，防止双视频同时放造成音效回显
+            if (container && container.classList.contains('is-vertical')) {
+                if (coreVideo) { coreVideo.muted = false; coreVideo.volume = 0.4; } // 竖屏：中央视频发声
+            } else {
+                if (blurVideo) { blurVideo.muted = false; blurVideo.volume = 0.4; } // 横屏：背景视频发声
+            }
+
+            // 解除静音逻辑（必须在用户点击发生后触发）
+            setTimeout(() => {
+            mainUi.classList.add('active');
+            }, 300);
+        }
+
+
+
+    (function() {
+    // ---------- 配置 ----------
+    const maxAngle = 15; // 最大旋转角度（度）
+    const baseRight = -20;
+    const baseLeft = 10;
+
+    // ---------- 获取元素 ----------
+    const rightEls = document.querySelectorAll('.rotate-element-right');
+    const leftEls = document.querySelectorAll('.rotate-element-left');
+    const allEls = [...rightEls, ...leftEls];
+
+    // ---------- 初始化 ----------
+    const centerX = window.innerWidth / 2;
+    const halfWidth = window.innerWidth / 2;
+
+    // 存储每个元素的初始水平位置（相对于视口）和所属类型
+    const elementsData = [];
+    allEls.forEach(el => {
+        const rect = el.getBoundingClientRect();
+        const initX = rect.left + rect.width / 2; // 中心点
+        const isRight = el.classList.contains('rotate-element-right');
+        elementsData.push({
+        el: el,
+        initX: initX,
+        offset: initX - centerX, // 相对圆心的初始偏移
+        baseAngle: isRight ? baseRight : baseLeft
+        });
+    });
+
+    // ---------- 鼠标基准 ----------
+    let initialMouseX = null;
+    let isReady = false;
+
+    function setInitialMouse(x) {
+        if (!isReady) {
+        initialMouseX = x;
+        isReady = true;
+        // 立即更新一次，让元素停在对应的起始位置（角度为0）
+        updateAll(initialMouseX);
+        }
+    }
+
+    // 鼠标进入时记录
+    document.addEventListener('mouseenter', function(e) {
+        setInitialMouse(e.clientX);
+    });
+
+    // 鼠标移动时更新（若未初始化则用本次坐标初始化）
+    document.addEventListener('mousemove', function(e) {
+        if (!isReady) {
+        setInitialMouse(e.clientX);
+        } else {
+        updateAll(e.clientX);
+        }
+    });
+
+    // 备用：页面加载后若鼠标已在页面内，通过一次性 mousemove 初始化
+    window.addEventListener('load', function() {
+        if (!isReady) {
+        const temp = function(ev) {
+            setInitialMouse(ev.clientX);
+            document.removeEventListener('mousemove', temp);
+        };
+        document.addEventListener('mousemove', temp, { once: true });
+        // 如果鼠标不动，则用中心作为基准
+        setTimeout(() => {
+            if (!isReady) {
+            setInitialMouse(window.innerWidth / 2);
+            }
+        }, 200);
+        }
+    });
+
+    // ---------- 核心更新函数 ----------
+    function updateAll(currentMouseX) {
+        if (!isReady) return;
+
+        // 计算角度偏移（弧度）
+        const deltaX = currentMouseX - initialMouseX;
+        const angleRad = (deltaX / halfWidth) * maxAngle * Math.PI / 180; // 转为弧度
+
+        // 对每个元素计算新位置和自身旋转
+        elementsData.forEach(data => {
+        const { el, initX, offset, baseAngle } = data;
+
+        // 新水平位置（圆心 + 偏移 * cos(angle)）
+        const newX = centerX + offset * Math.cos(angleRad) ;
+        const dx = newX - initX;
+
+        // 自身绕Y轴旋转角度：基础角度 + 公转角度（使元素始终面向圆心）
+        const newAngle = baseAngle + angleRad * 180 / Math.PI; // 转为度
+
+        // 应用变换：先平移，再旋转（保证平移方向全局水平）
+        el.style.transform = `translateX(${dx}px) rotateX(1deg) rotateY(${newAngle}deg)`;
+        });
+    }
+
+    })();
+    
+    // ── 更新日志状态 ──
+    let logLines = [];
+    let logScrollY = 0;
+    let logActive = false;
+    let logCache = null;
+    let revealMode = false;   // true=扫描中
+    let scanY = 0;
+    let fadeDelay = 0;        // 扫描完的等待帧
+    let fadeAlpha = 0;        // 0→1 淡入进度
+
+    let _rainTimer = null;
+
+    // ── 新增：音频上下文与滤波器变量 ──
+    let audioCtx = null;
+    let biquadFilter = null;
+
+    function initAudioGraph() {
+        if (audioCtx) return; // 防止重复初始化
+
+        const blurVideo = document.getElementById('bgVideoBlur');
+        const coreVideo = document.getElementById('bgVideoCore');
+        if (!blurVideo && !coreVideo) return;
+
+        // 1. 创建音频上下文
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        
+        // 2. 创建双二阶滤波器 Node
+        biquadFilter = audioCtx.createBiquadFilter();
+        biquadFilter.type = 'allpass'; // 初始设为 allpass 代表直接放行，不改变任何音质 (Bypass)
+
+        // 3. 将动态生成的视频音频流捕获并导向滤波器
+        if (blurVideo) {
+            const sourceBlur = audioCtx.createMediaElementSource(blurVideo);
+            sourceBlur.connect(biquadFilter);
+        }
+        if (coreVideo) {
+            const sourceCore = audioCtx.createMediaElementSource(coreVideo);
+            sourceCore.connect(biquadFilter);
+        }
+
+        // 4. 最后把音频输出到扬声器
+        biquadFilter.connect(audioCtx.destination);
+        }
+
+    // ── 新增：开启刺耳终端音效 ──
+    function applyHarshAudioEffect() {
+        if (!audioCtx || !biquadFilter) return;
+        if (audioCtx.state === 'suspended') audioCtx.resume(); // 激活因浏览器策略挂起的音频
+
+        // 【方案 A】带通滤波器：极度推荐！只留中高频，制造极具战术感的对讲机/电台刺耳音效
+        biquadFilter.type = 'bandpass';
+        biquadFilter.frequency.setValueAtTime(1600, audioCtx.currentTime); // 聚焦在 1600Hz 尖锐频段
+        biquadFilter.Q.setValueAtTime(3, audioCtx.currentTime);            // Q值越高，声音越窄、越刺耳
+
+        /* 
+        // 【方案 B】如果你确实想要“低通”那种闷在水底、直面主机的宏大沉浸感，可以解开这段注释：
+        biquadFilter.type = 'lowpass';
+        biquadFilter.frequency.setValueAtTime(400, audioCtx.currentTime); // 切掉 400Hz 以上的所有高频
+        */
+    }
+
+    // ── 新增：恢复原音 ──
+    function removeAudioEffect() {
+        if (!biquadFilter) return;
+        // 丝滑切回 allpass 模式，不对音频做任何处理，完美恢复无损原音
+        biquadFilter.type = 'allpass';
+    }
+
+    function draw_log(){
+        if (_rainTimer) return; // 防止重复启动
+
+        const pen = logCanvas.getContext('2d');
+        const cols = parseInt(logCanvas.width / 10);
+        const ys = Array(cols).fill(0);
+
+        const maskImg = new Image();
+        const maskCtx = maskCanvas.getContext('2d');
+
+        function startRain(maskData, imgW, imgH) {
+            function inLogo(x, y) {
+                const idx = (Math.floor(y) * imgW + Math.floor(x)) * 4;
+                if (idx < 0 || idx >= maskData.length) return false;
+                return maskData[idx] > 100;
+            }
+
+            _rainTimer = setInterval( function () {
+                pen.fillStyle = "rgba(0,0,0,0.05)";
+                pen.fillRect(0, 0, logCanvas.width, logCanvas.height);
+                pen.fillStyle = "#0f0";
+                ys.forEach((y, i) => {
+                    pen.fillText(
+                        String.fromCharCode(parseInt(Math.random() * 25 + 65)),
+                        i * 10, y
+                    );
+                    let p = inLogo(i * 10, y) ? 0.9 : 0.01;
+                    ys[i] = Math.random() < p ? scanY : y + 10;
+                    if (revealMode) {
+                        scanY += 0.1;
+                        if (scanY * 0.8 > logCanvas.height) {
+                            revealMode = false;
+                        }
+                    }
+                });
+
+                // ── 更新日志文字覆盖层（扫描完成后才显示）──
+                if (logActive && !revealMode && logLines.length) {
+                    pen.fillStyle = "rgba(0,0,0,0.78)";
+                    pen.fillRect(0, 0, logCanvas.width, logCanvas.height);
+                    pen.fillStyle = "rgba(0,0,0,0.9)";
+                    pen.fillRect(0, 0, logCanvas.width, 52);
+                    pen.font = 'bold 20px monospace';
+                    pen.fillStyle = '#00a2e8';
+                    pen.fillText('SYS_UPDATE //', 40, 34);
+                    pen.fillStyle = '#aaa';
+                    pen.font = '13px monospace';
+                    pen.fillText('CasterBlog 系统更新日志', 260, 34);
+
+                    let y = 90 - logScrollY;
+                    for (let i = 0; i < logLines.length; i++) {
+                        const line = logLines[i];
+                        const lineH = line.type === 'blank' ? 10 : 24;
+                        if (y + lineH < 52) { y += lineH; continue; }
+                        if (y > logCanvas.height) break;
+                        if (line.type === 'blank') { y += lineH; continue; }
+                        let color = '#0f0', font = '13px monospace', x = 40;
+                        switch (line.type) {
+                            case 'h1': color = '#fff';    font = 'bold 22px monospace'; break;
+                            case 'h2': color = '#00ccff'; font = 'bold 16px monospace'; x = 40; break;
+                            case 'h3': color = '#ffde00'; font = 'bold 14px monospace'; x = 50; break;
+                            case 'hr': color = '#444';    font = '11px monospace'; break;
+                            case 'quote': color = '#888'; font = '12px monospace'; x = 30; break;
+                            case 'code': color = '#666';  font = '12px monospace'; break;
+                            case 'li': color = '#0f0';    font = '13px monospace'; x = 24; break;
+                            default:   color = '#0f0';    font = '13px monospace'; break;
+                        }
+                        pen.font = font;
+                        pen.fillStyle = color;
+                        pen.fillText(line.text, x, y);
+                        y += lineH;
+                    }
+
+                    const hintY = logCanvas.height - 16;
+                    pen.fillStyle = "rgba(0,0,0,0.7)";
+                    pen.fillRect(0, hintY - 14, logCanvas.width, 30);
+                    pen.font = '11px monospace';
+                    pen.fillStyle = '#555';
+                    pen.fillText('[ESC] 或 [点击] 退出    |    滚轮翻阅', 40, hintY);
+                }
+            }, 30);
+        }
+
+        maskImg.onload = function() {
+            maskCanvas.width  = logCanvas.width;
+            maskCanvas.height = logCanvas.height;
+            maskCtx.drawImage(maskImg, 0, 0, maskCanvas.width, maskCanvas.height);
+            const data = maskCtx.getImageData(0, 0, maskCanvas.width, maskCanvas.height).data;
+            startRain(data, maskCanvas.width, maskCanvas.height);
+        };
+
+        maskImg.onerror = function() {
+            // 图片加载失败，用全 0 数据兜底（Logo 不生效，雨正常下）
+            const data = new Uint8ClampedArray(logCanvas.width * logCanvas.height * 4);
+            startRain(data, logCanvas.width, logCanvas.height);
+        };
+
+        maskImg.src = '{% static "images/rhodes.png" %}';
+    }
+        
+    // ── MD → 纯文本行转换 ──
+    function mdToLines(md) {
+        const raw = md.split('\n');
+        const lines = [];
+        for (let line of raw) {
+            const t = line.trim();
+            if (!t) { lines.push({text: '', type: 'blank'}); continue; }
+            if (/^```/.test(t)) { lines.push({text: '···', type: 'code'}); continue; }
+            if (/^# (.+)/.test(t))    { lines.push({text: t.replace(/^# /, ''), type: 'h1'}); continue; }
+            if (/^## (.+)/.test(t))   { lines.push({text: t.replace(/^## /, ''), type: 'h2'}); continue; }
+            if (/^### (.+)/.test(t))  { lines.push({text: t.replace(/^### /, ''), type: 'h3'}); continue; }
+            if (/^---+$/.test(t))     { lines.push({text: '────────────────────────', type: 'hr'}); continue; }
+            if (/^>\s?(.*)/.test(t))  { lines.push({text: '  ' + t.replace(/^>\s?/, ''), type: 'quote'}); continue; }
+            if (/^- (.+)/.test(t))    { lines.push({text: '  > ' + t.replace(/^- /, ''), type: 'li'}); continue; }
+            // 去除行内 markdown 标记
+            let clean = t.replace(/\*\*(.+?)\*\*/g, '$1').replace(/`(.+?)`/g, '$1');
+            lines.push({text: clean, type: 'p'});
+        }
+        return lines;
+    }
+
+    // ── 日志开关 ──
+    function resizeCanvas() {
+        logCanvas.width  = logCanvas.offsetWidth;
+        logCanvas.height = logCanvas.offsetHeight;
+    }
+    window.addEventListener('resize', function() {
+        if (logActive) resizeCanvas();
+    });
+    
+
+    function startLogMode(lines) {
+        logLines = lines;
+        logScrollY = 0;
+        revealMode = true;
+        scanY = 0;
+        logActive = true;
+        logCanvas.style.display = '';
+        logCanvas.style.pointerEvents = 'auto';
+        logCanvas.style.cursor = 'pointer';
+        resizeCanvas(); // 必须在 display='' 之后，否则 offsetWidth=0
+        draw_log();
+        applyHarshAudioEffect(); //高通滤波器
+    }
+
+    function exitLogMode() {
+        logActive = false;
+        revealMode = false;
+        if (_rainTimer) {
+            clearInterval(_rainTimer);
+            _rainTimer = null;
+        }
+        // 清除画布
+        const pen = logCanvas.getContext('2d');
+        pen.fillStyle = '#000';
+        pen.fillRect(0, 0, logCanvas.width, logCanvas.height);
+        logCanvas.style.display = 'none';
+        logCanvas.style.pointerEvents = 'none';
+        logCanvas.style.cursor = 'default';
+
+        removeAudioEffect();//关闭高通滤波
+    }
+
+    logCanvas.addEventListener('click', function() {
+        if (logActive) exitLogMode();
+    });
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape' && logActive) exitLogMode();
+    });
+    logCanvas.addEventListener('wheel', function(e) {
+        if (!logActive) return;
+        e.preventDefault();
+        logScrollY += e.deltaY;
+        const totalH = logLines.reduce((s, l) => s + (l.type === 'blank' ? 10 : 24), 0);
+        const maxScroll = totalH - logCanvas.height + 120;
+        if (logScrollY < 0) logScrollY = 0;
+        if (logScrollY > maxScroll) logScrollY = maxScroll;
+        if (revealMode) return;
+    }, {passive: false}
+    );
+
+    function openChangelog() {
+        if (logActive) { exitLogMode(); return; }
+
+        if (logCache) {
+            startLogMode(logCache);
+            return;
+        }
+
+        // 先显示加载态并启动雨幕
+        logCache = mdToLines('## 正在建立数据链路...\n\n> 从 /static/logs/CHANGELOG.md 获取更新日志\n\n- 请稍候...');
+        startLogMode(logCache);
+
+        fetch('{% static "logs/CHANGELOG.md" %}')
+            .then(function(res) {
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                return res.text();
+            })
+            .then(function(md) {
+                logCache = mdToLines(md);
+                if (logActive) {
+                    logLines = logCache;
+                    logScrollY = 0;
+                }
+            })
+            .catch(function(err) {
+                logCache = mdToLines('## 数据链路中断\n\n> 无法获取更新日志：' + err.message + '\n\n- 请检查 /static/logs/CHANGELOG.md 是否存在');
+                if (logActive) {
+                    logLines = logCache;
+                    logScrollY = 0;
+                }
+            });
+    }
+    </script>
+
+</body>
+</html>

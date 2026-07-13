@@ -1,0 +1,383 @@
+<div id="oicq-custom-overlay" class="oicq-glass-backdrop" style="display: none;">
+    <div class="oicq-custom-container">
+        
+        <!-- ================= 左侧：列表栏 ================= -->
+        <div class="oicq-left-panel">
+            <div class="left-panel-header">
+                <span class="connect-dots">connected................</span>
+            </div>
+            
+            <div class="left-panel-list" id="dynamic-oicq-friends-box"></div>
+            
+            <!-- 手稿底部的：用div区块填充没有聊天的部分 -->
+            <div class="left-panel-filler"></div>
+        </div>
+        
+        <!-- ================= 右侧：主显示区 ================= -->
+        <div class="oicq-right-panel">
+            
+            <!-- 顶部双行复合状态栏 -->
+            <div class="right-panel-header">
+                <div class="header-top-row">
+                    <span class="header-main-title" id="pane-nickname">昵称加载中............................</span>
+                    <div class="header-meta-right">
+                        <span class="live-clock" id="pane-real-time">yyyy mm dd | hh:mm:ss</span>
+                        <div class="hamburger-details-btn">
+                            <span></span><span></span><span></span><span></span>
+                        </div>
+                    </div>
+                </div>
+                <div class="header-bottom-row">
+                    <span class="header-sub-tag" id="pane-identity">个人身份（或者备注）</span>
+                    <span class="header-sub-tag mood-tag" id="pane-mood">🔮 心情（或者状态）</span>
+                    <span class="header-sub-tag weather-tag" id="pane-weather">天气获取中</span>
+                </div>
+            </div>
+            
+            <!-- 下方双分栏：聊天流 + 个人日志 -->
+            <div class="right-panel-body">
+                
+                <!-- 聊天气泡流区 -->
+                <div class="chat-stream-area">
+                    <div class="chat-scroller" id="oicq-chat-scroller">
+                        <!-- 动态消息流会注入在这里 -->
+                    </div>
+                    
+                    <!-- 底部算法备注声明（对应手稿底部的开发想法，纯极客氛围装饰） -->
+                    <div class="compiler-hint-footer">
+                        <code>[System Kernel]: \t+=\textwaste:ignored system parsed. Timestamps generated dynamically based on text load.</code>
+                    </div>
+                </div>
+                
+                <!-- 个人日志栏（状态的详情） -->
+                <div class="personal-log-sidebar">
+                    <div class="log-sidebar-title">个人日志（状态的详情）</div>
+                    <div class="log-sidebar-content">
+                        <p>全部是全部是全部是全部是全部是全部是全部是全部是全部是全部是全部是全部是全部是全部是全部是全部是全部是全部是全部是全部是全部是全部是全部是全部是全部是全部是全部是全部是全部是全部是全部是全部是全部是全部是全部是全部是全部是全部是全部是全部是全部是全部是全部是全部是全部是全部是全部是全部是全部是全部是全部是全部是全部是全部是全部是全部是全部是</p>
+                    </div>
+                </div>
+                
+            </div>
+        </div>
+        
+    </div>
+</div>
+
+<style>
+        /* 全局磨砂全屏遮罩 */
+    .oicq-glass-backdrop {
+        position: fixed;
+        top: 0; left: 0; width: 100vw; height: 100vh;
+        background: rgba(0, 0, 0, 0.3);
+        backdrop-filter: blur(25px); /* 👈 强力毛玻璃，让背景完全化开 */
+        -webkit-backdrop-filter: blur(25px);
+        z-index: 9999;
+        display: flex; justify-content: center; align-items: center;
+        font-family: 'Consolas', 'Microsoft YaHei', monospace;
+    }
+
+    /* 主容器 */
+    .oicq-custom-container {
+        width: 85vw; max-width: 1200px; height: 78vh;
+        background: rgba(24, 24, 26, 0.65); /* 👈 半透明主底色 */
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 12px;
+        box-shadow: 0 30px 60px rgba(0, 0, 0, 0.4);
+        display: flex; overflow: hidden;
+    }
+
+    /* ================= 左侧分栏样式 ================= */
+    .oicq-left-panel {
+        width: 280px;
+        background: rgba(20, 20, 22, 0.5); /* 叠加一层半透明加深 */
+        border-right: 1px solid rgba(255, 255, 255, 0.05);
+        display: flex; flex-direction: column;
+    }
+    .left-panel-header {
+        padding: 18px 15px;
+        font-size: 12px; color: #777;
+    }
+    .left-panel-list { padding: 0 8px; }
+    .left-list-item {
+        display: flex; align-items: center; gap: 12px;
+        padding: 12px; border-radius: 8px; cursor: pointer;
+        transition: all 0.2s ease; margin-bottom: 4px;
+    }
+    .left-list-item:hover { background: rgba(255, 255, 255, 0.04); }
+    /* 选中高亮状态 */
+    .left-list-item.active { background: rgba(255, 255, 255, 0.12); }
+
+    .item-avatar-circle {
+        width: 38px; height: 38px; border-radius: 50%;
+        background: rgba(255, 255, 255, 0.2); /* 浅灰色头像占位 */
+    }
+    .item-text-meta { display: flex; flex-direction: column; gap: 4px; }
+    .item-nickname { font-size: 13px; color: #eee; }
+    .item-identity { font-size: 11px; color: #666; }
+    /* 填充剩余空间的空白div */
+    .left-panel-filler { flex: 1; background: transparent; }
+
+    /* ================= 右侧主区域样式 ================= */
+    .oicq-right-panel { flex: 1; display: flex; flex-direction: column; }
+
+    /* 顶部复合双行状态栏 */
+    .right-panel-header {
+        padding: 15px 20px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        background: rgba(0, 0, 0, 0.1);
+    }
+    .header-top-row { display: flex; justify-content: space-between; align-items: center; }
+    .header-main-title { font-size: 15px; font-weight: bold; color: #fff; letter-spacing: 1px; }
+    .header-meta-right { display: flex; align-items: center; gap: 20px; }
+    .live-clock { font-size: 12px; color: #888; }
+
+    /* 详情按钮 (手稿右上的 ====== 符号) */
+    .hamburger-details-btn {
+        display: flex; flex-direction: column; gap: 3px; cursor: pointer; width: 20px;
+    }
+    .hamburger-details-btn span {
+        width: 100%; height: 1px; background: #888; transition: 0.2s;
+    }
+    .hamburger-details-btn:hover span { background: #fff; }
+
+    .header-bottom-row { display: flex; gap: 25px; margin-top: 8px; }
+    .header-sub-tag { font-size: 12px; color: #aaa; }
+    .mood-tag { color: #b37feb; }
+    .weather-tag { color: #40a9ff; }
+
+    /* 下方双分栏核心区 */
+    .right-panel-body { flex: 1; display: flex; overflow: hidden; }
+
+    /* 聊天主体 */
+    .chat-stream-area { flex: 3; display: flex; flex-direction: column; padding: 20px; }
+    .chat-scroller { flex: 1; overflow-y: auto; padding-right: 10px; }
+
+    /* 🔴🟢 核心：完全遵照手稿颜色的聊天内容 */
+    .oicq-msg-block { margin-bottom: 18px; font-size: 13px; line-height: 1.6; }
+    .oicq-msg-block .msg-header {
+        display: flex; gap: 15px; margin-bottom: 4px; font-size: 12px;
+    }
+    /* 对方的消息：绿色 */
+    .oicq-msg-block.partner .msg-speaker { color: #4eed5a; font-weight: bold; }
+    .oicq-msg-block.partner .msg-time { color: rgba(78, 237, 90, 0.6); }
+    .oicq-msg-block.partner .msg-content { color: #4eed5a; }
+
+    /* 我的消息：红色 */
+    .oicq-msg-block.me .msg-speaker { color: #ff5555; font-weight: bold; }
+    .oicq-msg-block.me .msg-time { color: rgba(255, 85, 85, 0.6); }
+    .oicq-msg-block.me .msg-content { color: #ff5555; }
+
+    /* 底部彩蛋声明 */
+    .compiler-hint-footer {
+        font-size: 11px; color: #444; padding-top: 10px;
+        border-top: 1px dashed rgba(255, 255, 255, 0.03);
+    }
+
+    /* 右侧日志边栏 */
+    .personal-log-sidebar {
+        flex: 1.2; background: rgba(0, 0, 0, 0.15);
+        border-left: 1px solid rgba(255, 255, 255, 0.05);
+        padding: 20px; display: flex; flex-direction: column; gap: 12px;
+    }
+    .log-sidebar-title { font-size: 13px; color: #ddd; font-weight: bold; }
+    .log-sidebar-content {
+        flex: 1; overflow-y: auto; font-size: 12px; color: #888;
+        line-height: 1.8; text-align: justify; word-break: break-all;
+    }
+
+    /* 滚动条美化 */
+    .chat-scroller::-webkit-scrollbar, .log-sidebar-content::-webkit-scrollbar { width: 5px; }
+    .chat-scroller::-webkit-scrollbar-thumb, .log-sidebar-content::-webkit-scrollbar-thumb {
+        background: rgba(255,255,255,0.1); border-radius: 3px;
+    }
+</style>
+
+<script>
+// ==========================================
+// ⏰ 1. 顶部动态时钟实时刷新
+// ==========================================
+function startLiveClock() {
+    const clockNode = document.getElementById('pane-real-time');
+    setInterval(() => {
+        const now = new Date();
+        const yyyy = now.getFullYear();
+        const mm = String(now.getMonth() + 1).padStart(2, '0');
+        const dd = String(now.getMonth() - 0).padStart(2, '0'); // 对齐手稿 yyyy mm dd
+        const hh = String(now.getHours()).padStart(2, '0');
+        const mi = String(now.getMinutes()).padStart(2, '0');
+        const ss = String(now.getSeconds()).padStart(2, '0');
+        clockNode.innerText = `${yyyy} ${mm} ${dd} | ${hh}:${mi}:${ss}`;
+    }, 1000);
+}
+
+// ==========================================
+// ⛈️ 2. 半小时步进天气锁定器
+// ==========================================
+function syncIntervalWeather() {
+    const weathers = ["小雨", "多云", "微风", "晴朗", "大雾"];
+    const block = Math.floor(Date.now() / (30 * 60 * 1000)); // 30分钟一个周期
+    const index = (block * 11) % weathers.length;
+    document.getElementById('pane-weather').innerText = `天气: ${weathers[index]}`;
+}
+
+// ==========================================
+// 🧠 3. 核心：基于字数长度智能演算时间链的渲染器
+// ==========================================
+function renderSmartChatStream(chatLogs) {
+    const scroller = document.getElementById('oicq-chat-scroller');
+    scroller.innerHTML = ""; // 清空老数据
+
+    // 以用户打开窗口的“现在时间”作为第一条消息的初始现实计时起点
+    let virtualTimeline = new Date(); 
+
+    chatLogs.forEach((msg, index) => {
+        // 【核心算法】：如果没有特意写时间，根据前一条消息的字数长短算延迟
+        // 规则：基础间隔 5 秒 + 每个字额外占用 150 毫秒的“阅读/打字求而不得延迟”
+        if (index > 0) {
+            const prevTextLength = chatLogs[index - 1].content.length;
+            const timeDeltaMiliseconds = 5000 + (prevTextLength * 150);
+            virtualTimeline = new Date(virtualTimeline.getTime() + timeDeltaMiliseconds);
+        }
+
+        // 格式化推算出来的虚拟现实时间
+        const hh = String(virtualTimeline.getHours()).padStart(2, '0');
+        const mi = String(virtualTimeline.getMinutes()).padStart(2, '0');
+        const ss = String(virtualTimeline.getSeconds()).padStart(2, '0');
+        const formattedTime = `${virtualTimeline.getFullYear()}-${String(virtualTimeline.getMonth()+1).padStart(2,'0')}-${String(virtualTimeline.getDate()).padStart(2,'0')} [${hh}:${mi}:${ss}]`;
+
+        // 区分是 ME (红) 还是 对方 (绿)
+        const isMe = msg.speaker_type === 'me';
+        const cssClass = isMe ? 'me' : 'partner';
+        const speakerName = isMe ? 'ME' : msg.speaker_name;
+
+        // 构建并追加节点
+        const msgBlock = document.createElement('div');
+        msgBlock.className = `oicq-msg-block ${cssClass}`;
+        msgBlock.innerHTML = `
+            <div class="msg-header">
+                <span class="msg-speaker">${speakerName}</span>
+                <span class="msg-time">${formattedTime}</span>
+            </div>
+            <div class="msg-content">${msg.content}</div>
+        `;
+        scroller.appendChild(msgBlock);
+    });
+
+    // 渲染完后平滑滚到底部
+    scroller.scrollTop = scroller.scrollHeight;
+}
+
+// ==========================================
+// 💾 4. 路由与会话激活挂载
+// ==========================================
+function openMasterTerminal() {
+    document.getElementById('oicq-custom-overlay').style.display = 'flex';
+    startLiveClock();
+    syncIntervalWeather();
+    
+    // 默认触发第一个选中项的加载
+    const defaultActive = document.querySelector('.left-list-item.active');
+    if (defaultActive) defaultActive.click();
+}
+
+function switchOicqSession(slug, element) {
+    document.querySelectorAll('.left-list-item').forEach(el => el.classList.remove('active'));
+    element.add ? element.add('active') : element.classList.add('active');
+
+    // 发起 Django 后端 API 数据请求
+    fetch(`/members/api/profile/${slug}/`)
+        .then(res => res.json())
+        .then(data => {
+            // 填装顶部双行元数据
+            document.getElementById('pane-nickname').innerText = `${data.name}.........................................`;
+            document.getElementById('pane-identity').innerText = `备注: ${data.character_type || '无'}`;
+            document.getElementById('pane-mood').innerText = `🔮 状态: 累计被戳了 ${data.poke_count} 次`;
+
+            // 模拟一段从后端解出的复杂对话内容数据源
+            const mockChatLogs = [
+                { speaker_type: 'partner', speaker_name: data.name, content: `这里是给对方的备注信息。正在向主站发送握手信号。` },
+                { speaker_type: 'partner', speaker_name: data.name, content: `拦截到目标数据源，当前状态回执编码为："${data.live.status_text}"。数据流非常庞大，请做好接收缓存准备。` },
+                { speaker_type: 'me', speaker_name: 'ME', content: `收到。本地编译器已就绪，正在通过伪代码接口解析文本负载，开始建立时间序列同步轨。` }
+            ];
+
+            // 交付算法渲染
+            renderSmartChatStream(mockChatLogs);
+        });
+}
+
+// 关闭控制
+document.body.addEventListener('click', function(e) {
+    if(e.target.id === 'oicq-custom-overlay') {
+        document.getElementById('oicq-custom-overlay').style.display = 'none';
+    }
+});
+// 键盘监听
+document.addEventListener('keydown', function(event) {
+    if (event.key === "Escape" || event.key === "Esc" || event.keyCode === 27) {
+        document.getElementById('oicq-custom-overlay').style.display = 'none';
+    }
+});
+
+// ==========================================
+// 🧭 自动读取库并生成左侧好友栏的渲染引擎
+// ==========================================
+function loadLeftFriendListDynamically() {
+    const container = document.getElementById('dynamic-oicq-friends-box') || document.querySelector('.left-panel-list');
+    if (!container) {
+        console.warn('[oicq] left panel container not found');
+        return;
+    }
+    
+    fetch('/members/api/oicq/friends/')
+        .then(res => res.json())
+        .then(data => {
+            if (data.status !== 'success') return;
+            
+            container.innerHTML = ""; // 炸毁老骨架
+            
+            data.friends.forEach((friend, index) => {
+                const itemDiv = document.createElement('div');
+                // 如果没有解锁，增加一个置灰的 CSS 类锁死点击事件或更换样式
+                itemDiv.className = `left-list-item ${index === 0 ? 'active' : ''} ${friend.is_unlocked ? '' : 'locked-link'}`;
+                
+                // 动态绑定点击路由：传参 slug，并且在未解锁时弹出气泡提示
+                if (friend.is_unlocked) {
+                    itemDiv.onclick = function() { switchOicqSession(friend.slug, this); };
+                } else {
+                    itemDiv.onclick = function() { alert(`[链路拒绝]: ${friend.hint}`); };
+                }
+                
+                itemDiv.innerHTML = `
+                    <div class="item-avatar-circle" style="${!friend.is_unlocked ? 'background: #333; text-align:center; line-height:38px; color:#555;' : ''}">
+                        ${friend.is_unlocked ? '' : '🔒'}
+                    </div>
+                    <div class="item-text-meta">
+                        <div class="item-nickname">${friend.name}</div>
+                        <div class="item-identity">${friend.identity}</div>
+                    </div>
+                `;
+                container.appendChild(itemDiv);
+            });
+            
+            // 默认触发第一个激活的联系人加载
+            const firstActive = container.querySelector('.left-list-item.active');
+            if (firstActive && !firstActive.classList.contains('locked-link')) {
+                firstActive.click();
+            }
+        });
+}
+
+// 把它挂载到你的总控制台启动开关里
+function openMasterTerminal() {
+    document.getElementById('oicq-custom-overlay').style.display = 'flex';
+    startLiveClock();
+    syncIntervalWeather();
+    
+    // 🧬 触发自动调库挂载算法
+    loadLeftFriendListDynamically();
+}
+
+// 文章挂载
+
+
+</script>

@@ -1,0 +1,309 @@
+<!-- members/templates/members/terminal_modal.html -->
+
+<div id="terminal-overlay" class="oicq-overlay-blur" style="display: none;">
+    <div class="oicq-frame">
+        
+        <!-- 顶部标题栏 -->
+        <div class="oicq-topbar">
+            <div class="topbar-left-profile">
+                <img src="/static/images/avatar_default.gif" class="oicq-avatar" alt="Avatar">
+                <div class="profile-info">
+                    <span class="profile-name">OICQ</span>
+                    <span class="profile-status">o(*////▽////*)q</span>
+                </div>
+            </div>
+            
+            <div class="topbar-right-controls">
+                <!-- 动态天气组件 -->
+                <div id="oicq-weather" class="weather-block">
+                    <span id="weather-icon">☁️</span>
+                    <span id="weather-text">加载中</span>
+                </div>
+                <div class="win-action-divider"></div>
+                <button class="oicq-win-btn">⚊</button>
+                <button class="oicq-win-btn">🗖</button>
+                <button class="oicq-win-btn oicq-close-btn" id="close-terminal-btn">✕</button>
+            </div>
+        </div>
+        
+        <!-- 主交互区域 -->
+        <div class="oicq-main-layout">
+            
+            <!-- 栏位 1：极窄功能导航栏 (最左侧) -->
+            <div class="oicq-nav-column">
+                <div class="nav-item active">
+                    <span class="nav-icon">💬</span>
+                    <span class="nav-badge">12</span>
+                </div>
+                <div class="nav-item"><span class="nav-icon">👤</span></div>
+                <div class="nav-item"><span class="nav-icon">✨</span><span class="nav-dot"></span></div>
+                <div class="nav-item"><span class="nav-icon">🌐</span></div>
+                <div class="nav-item"><span class="nav-icon">🎮</span></div>
+                
+                <div class="nav-bottom-group">
+                    <div class="nav-item"><span class="nav-icon">📱</span></div>
+                    <div class="nav-item"><span class="nav-icon">☰</span></div>
+                </div>
+            </div>
+            
+            <!-- 栏位 2：中宽度联系人/档案选择列表 -->
+            <div class="oicq-list-column">
+                <div class="list-search-box">
+                    <input type="text" placeholder="搜索" class="oicq-search-input">
+                    <button class="oicq-add-btn">+</button>
+                </div>
+                
+                <div class="chat-list-wrapper">
+                    <!-- 你的个人档案节点 -->
+                    <div class="chat-item active" onclick="switchOICQTab('cyainos', this)">
+                        <div class="chat-item-avatar text-avatar">⚡</div>
+                        <div class="chat-item-info">
+                            <div class="item-header">
+                                <span class="item-name">管理员核心终端</span>
+                                <span class="item-time">07:15</span>
+                            </div>
+                            <div class="item-preview">[在线提示] 监测管线正常运作中...</div>
+                        </div>
+                        <span class="item-badge-count">99+</span>
+                    </div>
+
+                    <!-- 联动其他角色节点 -->
+                    <div class="chat-item" onclick="switchOICQTab('amiya', this)">
+                        <div class="chat-item-avatar text-avatar">🐰</div>
+                        <div class="chat-item-info">
+                            <div class="item-header">
+                                <span class="item-name">罗德岛战略指挥室</span>
+                                <span class="item-time">07:09</span>
+                            </div>
+                            <div class="item-preview alert-text">[有人@我] 阿米娅：博士，辛苦了！</div>
+                        </div>
+                        <span class="item-badge-count">99+</span>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 栏位 3：主对话展示/空状态流 (最右侧) -->
+            <div class="oicq-content-column">
+                <!-- 初始状态展示大企鹅水印 -->
+                <div id="oicq-empty-view" class="oicq-empty-watermark">
+                    <div class="penguin-logo">🐧</div>
+                </div>
+                
+                <!-- 激活后的对话视窗 -->
+                <div id="oicq-chat-view" class="oicq-chat-window" style="display: none;">
+                    <div class="chat-window-header">
+                        <span id="active-chat-title">会话窗口</span>
+                    </div>
+                    
+                    <div class="chat-message-stream" id="oicq-message-stream">
+                        <!-- 消息通过渲染动态追加到这里 -->
+                    </div>
+                </div>
+            </div>
+            
+        </div>
+    </div>
+</div>
+
+<style>
+    /* 全局毛玻璃暗黑背景 */
+    .oicq-overlay-blur {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(10, 10, 11, 0.6);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        z-index: 9999;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+
+    /* 客户端主外壳 */
+    .oicq-frame {
+        width: 82vw;
+        max-width: 1150px;
+        height: 78vh;
+        background: #2b2b2c77; /* 右侧主窗体暗色 */
+        border-radius: 8px;
+        box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        color: #f5f5f5b1;
+    }
+
+    /* 顶部标题栏 */
+    .oicq-topbar {
+        height: 50px;
+        background: #1e1e1f;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 0 16px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+        user-select: none;
+    }
+    .topbar-left-profile { display: flex; align-items: center; gap: 10px; }
+    .oicq-avatar { width: 32px; height: 32px; border-radius: 50%; background: #ccc; object-fit: cover; }
+    .profile-info { display: flex; flex-direction: column; }
+    .profile-name { font-size: 13px; font-weight: 500; color: #ffffff; }
+    .profile-status { font-size: 11px; color: #888889; margin-top: 2px; }
+
+    /* 天气与控制按钮 */
+    .topbar-right-controls { display: flex; align-items: center; }
+    .weather-block { font-size: 12px; color: #aaaaab; display: flex; align-items: center; gap: 6px; padding: 0 12px; }
+    .win-action-divider { width: 1px; height: 16px; background: rgba(255,255,255,0.1); margin: 0 8px; }
+    .oicq-win-btn { background: transparent; border: none; color: #8c8c8c; width: 40px; height: 50px; cursor: pointer; font-size: 12px; }
+    .oicq-win-btn:hover { background: rgba(255, 255, 255, 0.05); color: #fff; }
+    .oicq-close-btn:hover { background: #e81123 !important; }
+
+    /* 三栏大布局 */
+    .oicq-main-layout { flex: 1; display: flex; overflow: hidden; }
+
+    /* 栏位 1: 最左功能轴 */
+    .oicq-nav-column { width: 60px; background: #181819be; display: flex; flex-direction: column; align-items: center; padding-top: 15px; position: relative; }
+    .nav-item { width: 42px; height: 42px; display: flex; justify-content: center; align-items: center; font-size: 20px; cursor: pointer; margin-bottom: 8px; position: relative; border-radius: 6px; transition: background 0.2s; }
+    .nav-item:hover, .nav-item.active { background: rgba(255, 255, 255, 0.08); }
+    .nav-badge { position: absolute; top: 2px; right: 2px; background: #ff4d4f; color: white; font-size: 9px; padding: 1px 4px; border-radius: 10px; font-weight: bold; transform: scale(0.9); }
+    .nav-dot { position: absolute; top: 6px; right: 6px; width: 6px; height: 6px; background: #ff4d4f; border-radius: 50%; }
+    .nav-bottom-group { position: absolute; bottom: 15px; display: flex; flex-direction: column; gap: 8px; }
+
+    /* 栏位 2: 聊天列表 */
+    .oicq-list-column { width: 260px; background: #232324bd; border-right: 1px solid rgba(255, 255, 255, 0.03); display: flex; flex-direction: column; }
+    .list-search-box { padding: 12px; display: flex; gap: 8px; }
+    .oicq-search-input { flex: 1; background: #2d2d2e; border: none; border-radius: 4px; padding: 6px 10px; color: #fff; font-size: 12px; outline: none; }
+    .oicq-add-btn { background: #2d2d2e; border: none; color: #aaa; width: 28px; height: 28px; border-radius: 4px; cursor: pointer; font-size: 16px; }
+    .chat-list-wrapper { flex: 1; overflow-y: auto; }
+    .chat-item { display: flex; padding: 12px; gap: 10px; cursor: pointer; border-radius: 4px; margin: 0 4px; transition: background 0.2s; position: relative; }
+    .chat-item:hover { background: rgba(255, 255, 255, 0.03); }
+    .chat-item.active { background: rgba(255, 255, 255, 0.08); }
+    .chat-item-avatar { width: 40px; height: 40px; border-radius: 50%; display: flex; justify-content: center; align-items: center; background: #3a3a3c; font-size: 20px; }
+    .chat-item-info { flex: 1; display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+    .item-header { display: flex; justify-content: space-between; align-items: center; }
+    .item-name { font-size: 13px; font-weight: 500; color: #fff; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+    .item-time { font-size: 10px; color: #666; }
+    .item-preview { font-size: 11px; color: #888; margin-top: 4px; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+    .alert-text { color: #ff85c0; }
+    .item-badge-count { position: absolute; bottom: 12px; right: 12px; background: #3a3a3c; color: #888; font-size: 10px; padding: 1px 5px; border-radius: 10px; transform: scale(0.85); }
+
+    /* 栏位 3: 右侧视图与企鹅背景 */
+    .oicq-content-column { flex: 1; background: #2b2b2ce3; display: flex; flex-direction: column; position: relative; }
+    .oicq-empty-watermark { flex: 1; display: flex; justify-content: center; align-items: center; user-select: none; }
+    .penguin-logo { font-size: 120px; opacity: 0.04; filter: grayscale(100%); }
+
+    /* 激活的聊天框 */
+    .oicq-chat-window { flex: 1; display: flex; flex-direction: column; }
+    .chat-window-header { height: 50px; display: flex; align-items: center; padding: 0 20px; border-bottom: 1px solid rgba(255, 255, 255, 0.03); font-size: 14px; font-weight: 500; }
+    .chat-message-stream { flex: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 15px; }
+
+    /* 聊天气泡样式 */
+    .oicq-msg-bubble { display: flex; gap: 10px; max-width: 80%; align-self: flex-start; }
+    .msg-avatar { width: 34px; height: 34px; border-radius: 50%; background: #3a3a3c; display: flex; justify-content: center; align-items: center; font-size: 16px; }
+    .msg-body { display: flex; flex-direction: column; gap: 2px; }
+    .msg-speaker { font-size: 11px; color: #777; }
+    .msg-text-box { background: #3e3e40; padding: 10px 14px; border-radius: 2px; border-top-left-radius: 10px; border-bottom-right-radius: 10px; border-top-right-radius: 10px; font-size: 13px; color: #e1e1e2; line-height: 1.5; word-break: break-all; }
+</style>
+
+<script>
+// ==========================================
+// 🌌 核心 1：基于半小时跨度的随机天气发生器
+// ==========================================
+function updateStaticIntervalWeather() {
+    const weathers = [
+        { text: "晴", icon: "☀️" },
+        { text: "多云", icon: "☁️" },
+        { text: "阴", icon: "⛅" },
+        { text: "小雨", icon: "🌧️" },
+        { text: "雷阵雨", icon: "⛈️" },
+        { text: "小雪", icon: "❄️" }
+    ];
+
+    // 获取当前时间戳，并按每 30 分钟 (30 * 60 * 1000 毫秒) 划分为一个区间块
+    const intervalBlock = Math.floor(Date.now() / (30 * 60 * 1000));
+    
+    // 简单的伪随机哈希函数：确保这半小时内算出来的索引是完全固定的
+    const pseudoRandomIndex = (intervalBlock * 7) % weathers.length;
+    const targetWeather = weathers[pseudoRandomIndex];
+
+    // 渲染到界面
+    document.getElementById('weather-icon').innerText = targetWeather.icon;
+    document.getElementById('weather-text').innerText = targetWeather.text;
+}
+
+// ==========================================
+// 📱 核心 2：客户端界面交互处理
+// ==========================================
+function openMasterTerminal() {
+    const overlay = document.getElementById('terminal-overlay');
+    overlay.style.display = 'flex';
+    
+    // 打开时立即同步一次天气系数
+    updateStaticIntervalWeather();
+}
+
+function switchOICQTab(slug, element) {
+    // 高亮联系人条目
+    document.querySelectorAll('.chat-item').forEach(item => item.classList.remove('active'));
+    element.classList.add('active');
+
+    // 切换视窗隐藏/显示 (隐藏企鹅空状态，显示聊天框)
+    document.getElementById('oicq-empty-view').style.display = 'none';
+    const chatView = document.getElementById('oicq-chat-view');
+    chatView.style.display = 'flex';
+
+    // 远程抓取 Django 后端接口数据
+    fetch(`/members/api/profile/${slug}/`)
+        .then(response => response.json())
+        .then(data => {
+            // 设置窗口顶部名字
+            document.getElementById('active-chat-title').innerText = `${data.name} 的数据链路`;
+
+            // 构建聊天气泡内容
+            const streamZone = document.getElementById('oicq-message-stream');
+            streamZone.innerHTML = `
+                <!-- 气泡 1: 系统日志 -->
+                <div class="oicq-msg-bubble">
+                    <div class="msg-avatar">⚙️</div>
+                    <div class="msg-body">
+                        <span class="msg-speaker">系统协议栈</span>
+                        <div class="msg-text-box">成功挂载加密通信链路。当前接入端属性：[${data.character_type}]。</div>
+                    </div>
+                </div>
+
+                <!-- 气泡 2: 实时同步回来的状态 -->
+                <div class="oicq-msg-bubble">
+                    <div class="msg-avatar">📡</div>
+                    <div class="msg-body">
+                        <span class="msg-speaker">${data.name}</span>
+                        <div class="msg-text-box">拦截到外部实时状态通报："${data.live.status_text}" (同步时间: ${data.live.updated_at})</div>
+                    </div>
+                </div>
+
+                <!-- 气泡 3: 计数历史 -->
+                <div class="oicq-msg-bubble">
+                    <div class="msg-avatar">🎯</div>
+                    <div class="msg-body">
+                        <span class="msg-speaker">原子级交互统计</span>
+                        <div class="msg-text-box">截止到当前时间戳，本会话累计已被前台触碰 [ ${data.poke_count} ] 次。</div>
+                    </div>
+                </div>
+            `;
+            
+            // 自动滚动到底部
+            streamZone.scrollTop = streamZone.scrollHeight;
+        });
+}
+
+// 按钮关闭事件
+document.getElementById('close-terminal-btn').addEventListener('click', () => {
+    document.getElementById('terminal-overlay').style.display = 'none';
+});
+
+// 每隔 1 分钟后台悄悄校验一下时间戳，若跨过 30 分钟边界则自动无缝切天气
+setInterval(updateStaticIntervalWeather, 60 * 1000);
+</script>
